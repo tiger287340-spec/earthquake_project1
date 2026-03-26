@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Earthquake Prediction</title>
+
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background: linear-gradient(to right, #74ebd5, #ACB6E5);
+      color: #333;
+    }
+
+    h2 {
+      margin-top: 30px;
+    }
+
+    input {
+      padding: 10px;
+      margin: 10px;
+      width: 200px;
+      border-radius: 5px;
+      border: none;
+    }
+
+    button {
+      padding: 10px 20px;
+      background: #28a745;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #218838;
+      transform: scale(1.05);
+    }
+
+    #result {
+      margin-top: 20px;
+      font-size: 18px;
+      white-space: pre-line;
+      opacity: 0;
+      transition: opacity 1s ease-in;
+    }
+
+    /* ⏳ Loader */
+    #loader {
+      display: none;
+      margin: 20px auto;
+      border: 6px solid #f3f3f3;
+      border-top: 6px solid #28a745;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    #map {
+      height: 300px;
+      margin-top: 20px;
+      border-radius: 10px;
+    }
+  </style>
+
+  <!-- 🌍 Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+</head>
+
+<body>
+
+<h2>🌍 Earthquake Risk Prediction</h2>
+
+<input type="text" id="location" placeholder="Enter location">
+<br>
+<button onclick="predict()">Predict</button>
+
+<!-- ⏳ Loader -->
+<div id="loader"></div>
+
+<h3 id="result"></h3>
+
+<div id="map"></div>
+
+<script>
+let map;
+let marker;
+
+function predict() {
+
+  const location = document.getElementById("location").value;
+
+  // Show loader
+  document.getElementById("loader").style.display = "block";
+  document.getElementById("result").style.opacity = 0;
+
+  fetch("http://127.0.0.1:5000/predict", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      location: location
+    })
+  })
+  .then(response => response.json())
+  .then(data => {
+
+    // Hide loader
+    document.getElementById("loader").style.display = "none";
+
+    if (data.error) {
+      document.getElementById("result").innerText = data.error;
+      document.getElementById("result").style.opacity = 1;
+      return;
+    }
+
+    document.getElementById("result").innerText =
+      "Location: " + data.location +
+      "\nLat: " + data.latitude +
+      "\nLon: " + data.longitude +
+      "\nRisk: " + data.risk;
+
+    document.getElementById("result").style.opacity = 1;
+
+    const lat = parseFloat(data.latitude);
+    const lon = parseFloat(data.longitude);
+
+    if (!map) {
+      map = L.map('map').setView([lat, lon], 6);
+
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+    } else {
+      map.setView([lat, lon], 6);
+    }
+
+    if (marker) {
+      map.removeLayer(marker);
+    }
+
+    marker = L.marker([lat, lon]).addTo(map)
+      .bindPopup("📍 " + data.location)
+      .openPopup();
+
+  })
+  .catch(error => {
+    document.getElementById("loader").style.display = "none";
+    document.getElementById("result").innerText =
+      "Error connecting to server";
+    document.getElementById("result").style.opacity = 1;
+  });
+
+}
+</script>
+
+</body>
+</html>
